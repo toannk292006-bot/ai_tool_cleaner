@@ -45,8 +45,3 @@ Kết quả sẽ được xuất vào thư mục `output/`.
 ```bash
 python -m unittest discover -s tests -v
 ```
-
-## 4. Ghi chú trả lời phỏng vấn (Dành cho ứng viên)
-- **Tại sao không tin AI 100%?** Trong bài toán nghiệp vụ, LLM chỉ dùng cho phần *dữ liệu phi cấu trúc* (phân loại `Ghi Chú Khách Hàng`), còn phép tính tiền, định dạng ngày/SĐT và đối chiếu giá dùng quy tắc Python tất định (`deterministic`). Quy tắc này có thể kiểm thử, nhưng dữ liệu hoặc định dạng ngoài phạm vi hỗ trợ vẫn cần được con người xác nhận.
-- **Xử lý khi AI trả về sai format hoặc lỗi mạng?** Prompt ép `responseMimeType: "application/json"`, validate các nhãn hợp lệ trên server Python, và có cơ chế fallback an toàn để tool không bao giờ bị treo giữa chừng trong lúc vận hành.
-- **Human-in-the-loop là gì?** Tool tự động chuẩn hóa một số lỗi định dạng (`AUTO_FIXED`) và gắn cờ `NEEDS_REVIEW` cho các vấn đề được quy tắc phát hiện (sai tiền, lệch giá gốc, thiếu thông tin) để nhân viên xác nhận.
