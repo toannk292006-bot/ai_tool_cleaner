@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Excel lock files and local source workbooks may contain operational data.
+~$*
+data/*.xlsx
+
+# Generated reports can contain uploaded customer data.
+output/*

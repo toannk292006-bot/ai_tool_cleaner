@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ops AI Data Cleaner — Tự động làm sạch & Kiểm tra chất lượng dữ liệu</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --err-bg: #fee2e2;
+      --err-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      align-items: end;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #334155;
+    }
+    input[type="file"], input[type="password"], select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fff;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    button, .btn-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s ease;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary {
+      background: #f1f5f9;
+      color: #0f172a;
+      border-color: var(--border);
+    }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .btn-success {
+      background: #15803d;
+      color: #fff;
+    }
+    .btn-success:hover { background: #166534; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .filter-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tab-btn {
+      padding: 6px 12px;
+      font-size: 13px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid var(--border);
+    }
+    .tab-btn.active {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 960px;
+    }
+    th {
+      background: #1e3a8a;
+      color: #fff;
+      text-align: left;
+      padding: 10px 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    td {
+      padding: 9px 12px;
+      border-top: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr.row-NEEDS_REVIEW { background: #fef2f2; }
+    tr.row-AUTO_FIXED { background: #fffbeb; }
+    tr.row-OK { background: #ffffff; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-OK { background: var(--ok-bg); color: var(--ok-text); }
+    .badge-AUTO_FIXED { background: var(--warn-bg); color: var(--warn-text); }
+    .badge-NEEDS_REVIEW { background: var(--err-bg); color: var(--err-text); }
+    .prio-High { background: var(--err-bg); color: var(--err-text); }
+    .prio-Medium { background: var(--warn-bg); color: var(--warn-text); }
+    .prio-Low { background: #e2e8f0; color: #334155; }
+    .alert {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-top: 12px;
+      display: none;
+    }
+    .alert-info { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .alert-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Ops AI Data Cleaner</h1>
+        <p class="subtitle">Tự động chuẩn hóa Excel/CSV, kiểm tra sai lệch nghiệp vụ &amp; phân loại ghi chú bằng AI</p>
+      </div>
+      <div>
+        <button id="btn-sample" class="btn-primary">Chạy thử Dữ liệu Mẫu ngay</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="controls-grid">
+        <div>
+          <label for="file-input">1. File dữ liệu thô (.csv hoặc .xlsx)</label>
+          <input type="file" id="file-input" accept=".csv,.xlsx" />
+        </div>
+        <div>
+          <label for="master-input">2. Bảng giá gốc đối chiếu (Tùy chọn)</label>
+          <input type="file" id="master-input" accept=".csv,.xlsx" />
+        </div>
+        <div>
+          <label for="ai-provider">3. Chế độ phân loại AI</label>
+          <select id="ai-provider">
+            <option value="auto">Tự động (Dùng API Key nếu có, không thì Offline AI)</option>
+            <option value="gemini">Google Gemini API</option>
+            <option value="openai">OpenAI API</option>
+            <option value="offline">Offline Rule-based (Không cần mạng/Key)</option>
+          </select>
+        </div>
+        <div>
+          <label for="api-key">4. API Key (Tùy chọn, không lưu lại)</label>
+          <input type="password" id="api-key" placeholder="Để trống nếu chạy chế độ Offline" />
+          <small style="display:block; margin-top:6px; color:var(--muted);">
+            Khi dùng Gemini/OpenAI, ghi chú khách hàng sẽ được gửi tới nhà cung cấp AI. Dùng Offline nếu dữ liệu nhạy cảm.
+          </small>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-run" class="btn-primary">Làm sạch &amp; Kiểm tra File đã chọn</button>
+        <span id="status-text" style="align-self:center; font-size:13px; color:var(--muted);"></span>
+      </div>
+      <div id="alert-box" class="alert"></div>
+    </section>
+
+    <section id="results-section" class="hidden">
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div class="filter-tabs" id="filter-tabs">
+            <button class="tab-btn active" data-filter="ALL">Tất cả</button>
+            <button class="tab-btn" data-filter="NEEDS_REVIEW">Cần kiểm tra (NEEDS_REVIEW)</button>
+            <button class="tab-btn" data-filter="AUTO_FIXED">Đã tự sửa (AUTO_FIXED)</button>
+            <button class="tab-btn" data-filter="OK">Đạt chuẩn (OK)</button>
+          </div>
+          <div class="btn-row" style="margin-top:0;">
+            <a id="dl-xlsx" class="btn-link btn-success" href="#">Tải báo cáo Excel (.xlsx)</a>
+            <a id="dl-csv" class="btn-link btn-secondary" href="#">Tải CSV (UTF-8)</a>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead id="table-head"></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let currentData = null;
+    let activeFilter = "ALL";
+
+    function showAlert(msg, isError = false) {
+      const box = document.getElementById("alert-box");
+      box.textContent = msg;
+      box.className = "alert " + (isError ? "alert-error" : "alert-info");
+      box.style.display = "block";
+    }
+
+    function hideAlert() {
+      document.getElementById("alert-box").style.display = "none";
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = reader.result || "";
+          const idx = result.indexOf(",");
+          resolve(idx >= 0 ? result.slice(idx + 1) : result);
+        };
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function escapeHtml(val) {
+      const div = document.createElement("div");
+      div.textContent = val == null ? "" : String(val);
+      return div.innerHTML;
+    }
+
+    function renderResult(data) {
+      currentData = data;
+      const s = data.summary;
+      document.getElementById("results-section").classList.remove("hidden");
+
+      document.getElementById("dl-xlsx").href = `/api/download?token=${encodeURIComponent(data.token)}&fmt=xlsx`;
+      document.getElementById("dl-csv").href = `/api/download?token=${encodeURIComponent(data.token)}&fmt=csv`;
+
+      const kpiHtml = `
+        <div class="kpi">
+          <div class="kpi-label">Dòng thô / Sau lọc</div>
+          <div class="kpi-value">${s.raw_row_count} → ${s.final_row_count}</div>
+          <div class="kpi-sub">Đã loại ${s.duplicates_removed} dòng trùng lặp</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Ô tự động chuẩn hóa</div>
+          <div class="kpi-value">${s.cells_auto_fixed}</div>
+          <div class="kpi-sub">Ngày, SĐT, Email, Tên, Tiền tệ</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Cần người kiểm tra</div>
+          <div class="kpi-value" style="color:#b91c1c;">${s.qc_counts.NEEDS_REVIEW}</div>
+          <div class="kpi-sub">OK: ${s.qc_counts.OK} | Tự sửa: ${s.qc_counts.AUTO_FIXED}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Ưu tiên cao (AI)</div>
+          <div class="kpi-value" style="color:#b45309;">${s.priority_counts.High}</div>
+          <div class="kpi-sub">Chế độ: ${escapeHtml(s.ai_mode)}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Tốc độ xử lý</div>
+          <div class="kpi-value">${s.elapsed_ms} ms</div>
+          <div class="kpi-sub">Tiết kiệm ~${s.estimated_manual_minutes} phút làm tay</div>
+        </div>
+      `;
+      document.getElementById("kpi-grid").innerHTML = kpiHtml;
+
+      if (s.ai_error) {
+        showAlert("Không gọi được LLM API nên đã tự động chuyển sang Offline AI: " + s.ai_error, false);
+      } else {
+        showAlert(`Đã xử lý xong file "${data.filename}" bằng chế độ ${s.ai_mode}.`, false);
+      }
+
+      renderTable();
+    }
+
+    function renderTable() {
+      if (!currentData) return;
+      const headers = currentData.headers;
+      const rows = currentData.rows.filter(r => activeFilter === "ALL" || r.qc_status === activeFilter);
+
+      document.getElementById("table-head").innerHTML =
+        "<tr>" + headers.map(h => `<th>${escapeHtml(h)}</th>`).join("") + "</tr>";
+
+      document.getElementById("table-body").innerHTML = rows.map(row => {
+        const cls = "row-" + (row.qc_status || "OK");
+        const cells = headers.map(h => {
+          const v = row[h];
+          if (h === "qc_status") {
+            return `<td><span class="badge badge-${escapeHtml(v)}">${escapeHtml(v)}</span></td>`;
+          }
+          if (h === "ai_priority") {
+            return `<td><span class="badge prio-${escapeHtml(v)}">${escapeHtml(v)}</span></td>`;
+          }
+          return `<td>${escapeHtml(v)}</td>`;
+        }).join("");
+        return `<tr class="${cls}">${cells}</tr>`;
+      }).join("");
+    }
+
+    document.getElementById("filter-tabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".tab-btn");
+      if (!btn) return;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeFilter = btn.dataset.filter;
+      renderTable();
+    });
+
+    async function callApi(endpoint, body) {
+      hideAlert();
+      const statusEl = document.getElementById("status-text");
+      statusEl.textContent = "Đang xử lý...";
+      try {
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          showAlert(data.error || "Có lỗi xảy ra khi xử lý.", true);
+          return;
+        }
+        renderResult(data);
+      } catch (err) {
+        showAlert("Lỗi kết nối server: " + err.message, true);
+      } finally {
+        statusEl.textContent = "";
+      }
+    }
+
+    document.getElementById("btn-sample").addEventListener("click", () => {
+      callApi("/api/sample", {
+        ai_provider: document.getElementById("ai-provider").value,
+        api_key: document.getElementById("api-key").value,
+      });
+    });
+
+    document.getElementById("btn-run").addEventListener("click", async () => {
+      const file = document.getElementById("file-input").files[0];
+      if (!file) {
+        showAlert("Vui lòng chọn file CSV hoặc XLSX trước, hoặc nhấn nút 'Chạy thử Dữ liệu Mẫu ngay'.", true);
+        return;
+      }
+      const content_base64 = await fileToBase64(file);
+      let master_base64 = "";
+      let master_filename = "";
+      const masterFile = document.getElementById("master-input").files[0];
+      if (masterFile) {
+        master_base64 = await fileToBase64(masterFile);
+        master_filename = masterFile.name;
+      }
+      await callApi("/api/process", {
+        filename: file.name,
+        content_base64,
+        master_base64,
+        master_filename,
+        ai_provider: document.getElementById("ai-provider").value,
+        api_key: document.getElementById("api-key").value,
+      });
+    });
+  </script>
+</body>
+</html>

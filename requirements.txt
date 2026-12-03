@@ -1,0 +1,3 @@
+# Project được thiết kế thuần Python Standard Library (Zero-dependency)
+# Chạy được ngay trên Python 3.10+ mà không cần cài đặt thêm thư viện ngoài.
+# (Tùy chọn nếu muốn mở rộng với Pandas/OpenPyXL sau này: pandas, openpyxl)
