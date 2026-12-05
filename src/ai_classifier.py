@@ -97,7 +97,7 @@ def _build_batch_prompt(items: list[dict[str, str]]) -> str:
 def _call_gemini_api(
     items: list[dict[str, str]],
     api_key: str,
-    model: str = "gemini-2.5-flash",
+    model: str = "gemini-3.6-flash",
 ) -> list[dict[str, Any]]:
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
