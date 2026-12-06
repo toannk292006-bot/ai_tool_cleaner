@@ -38,6 +38,11 @@ def main() -> None:
         default="",
         help="Gemini hoặc OpenAI API Key (tùy chọn)",
     )
+    parser.add_argument(
+        "--model",
+        default="",
+        help="Tên model AI tùy chọn (vd: gemini-2.5-flash-lite, gpt-4o-mini)",
+    )
     args = parser.parse_args()
 
     master_path = args.master if args.master and os.path.exists(args.master) else None
@@ -46,6 +51,7 @@ def main() -> None:
         master_path=master_path,
         ai_provider=args.provider,
         api_key=args.api_key,
+        ai_model=args.model,
     )
 
     base_name = os.path.splitext(os.path.basename(args.input))[0] + "_cleaned"

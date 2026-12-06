@@ -9,7 +9,7 @@ import uuid
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import Timer
+from threading import Lock, Timer
 from urllib.parse import parse_qs, urlparse
 
 from src.io_handler import read_table_bytes, to_csv_bytes, to_xlsx_bytes
@@ -22,13 +22,10 @@ SAMPLE_DATA_PATH = os.path.join(BASE_DIR, "data", "sample_orders_dirty.csv")
 
 # In-memory store for generated downloadable reports (bounded to latest 20 runs)
 _DOWNLOAD_CACHE: dict[str, dict[str, object]] = {}
+_CACHE_LOCK = Lock()
 
 
 def _cache_report(result: dict[str, object], base_name: str) -> str:
-    if len(_DOWNLOAD_CACHE) >= 20:
-        oldest_key = next(iter(_DOWNLOAD_CACHE))
-        _DOWNLOAD_CACHE.pop(oldest_key, None)
-
     token = uuid.uuid4().hex[:12]
     csv_bytes = to_csv_bytes(result["headers"], result["rows"])  # type: ignore[arg-type]
     xlsx_bytes = to_xlsx_bytes(
@@ -36,11 +33,15 @@ def _cache_report(result: dict[str, object], base_name: str) -> str:
         result["rows"],  # type: ignore[arg-type]
         summary_rows=result["summary_sheet_rows"],  # type: ignore[arg-type]
     )
-    _DOWNLOAD_CACHE[token] = {
-        "base_name": base_name,
-        "csv": csv_bytes,
-        "xlsx": xlsx_bytes,
-    }
+    with _CACHE_LOCK:
+        if len(_DOWNLOAD_CACHE) >= 20:
+            oldest_key = next(iter(_DOWNLOAD_CACHE))
+            _DOWNLOAD_CACHE.pop(oldest_key, None)
+        _DOWNLOAD_CACHE[token] = {
+            "base_name": base_name,
+            "csv": csv_bytes,
+            "xlsx": xlsx_bytes,
+        }
     return token
 
 
@@ -87,7 +88,8 @@ class CleanerHTTPHandler(BaseHTTPRequestHandler):
             qs = parse_qs(parsed.query)
             token = qs.get("token", [""])[0]
             fmt = qs.get("fmt", ["xlsx"])[0].lower()
-            item = _DOWNLOAD_CACHE.get(token)
+            with _CACHE_LOCK:
+                item = _DOWNLOAD_CACHE.get(token)
             if not item:
                 self._send_json({"error": "File hết hạn hoặc không tồn tại."}, status=HTTPStatus.NOT_FOUND)
                 return
@@ -129,6 +131,7 @@ class CleanerHTTPHandler(BaseHTTPRequestHandler):
 
         ai_provider = str(payload.get("ai_provider", "auto"))
         api_key = str(payload.get("api_key", ""))
+        ai_model = str(payload.get("ai_model", ""))
 
         try:
             if parsed.path == "/api/sample":
@@ -142,6 +145,7 @@ class CleanerHTTPHandler(BaseHTTPRequestHandler):
                     master_catalog=catalog,
                     ai_provider=ai_provider,
                     api_key=api_key,
+                    ai_model=ai_model,
                 )
                 base_name = "sample_orders"
             elif parsed.path == "/api/process":
@@ -163,6 +167,7 @@ class CleanerHTTPHandler(BaseHTTPRequestHandler):
                     master_catalog=catalog,
                     ai_provider=ai_provider,
                     api_key=api_key,
+                    ai_model=ai_model,
                 )
                 base_name = os.path.splitext(os.path.basename(filename))[0] or "report"
             else:
