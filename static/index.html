@@ -73,7 +73,7 @@
       margin-bottom: 6px;
       color: #334155;
     }
-    input[type="file"], input[type="password"], select {
+    input[type="file"], input[type="password"], input[type="text"], select {
       width: 100%;
       padding: 9px 12px;
       border: 1px solid var(--border);
@@ -261,6 +261,17 @@
             Khi dùng Gemini/OpenAI, ghi chú khách hàng sẽ được gửi tới nhà cung cấp AI. Dùng Offline nếu dữ liệu nhạy cảm.
           </small>
         </div>
+        <div>
+          <label for="ai-model">5. Model AI (Tùy chọn)</label>
+          <input type="text" id="ai-model" list="ai-model-list" placeholder="Mặc định (hoặc chọn model nhẹ/nhanh)" />
+          <datalist id="ai-model-list">
+            <option value="gemini-2.5-flash-lite"></option>
+            <option value="gemini-2.5-flash"></option>
+            <option value="gemini-3.5-flash-lite"></option>
+            <option value="gemini-3.6-flash"></option>
+            <option value="gpt-4o-mini"></option>
+          </datalist>
+        </div>
       </div>
 
       <div class="btn-row">
@@ -326,9 +337,13 @@
     }
 
     function escapeHtml(val) {
-      const div = document.createElement("div");
-      div.textContent = val == null ? "" : String(val);
-      return div.innerHTML;
+      if (val == null) return "";
+      return String(val)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
     function renderResult(data) {
@@ -358,18 +373,22 @@
         <div class="kpi">
           <div class="kpi-label">Ưu tiên cao (AI)</div>
           <div class="kpi-value" style="color:#b45309;">${s.priority_counts.High}</div>
-          <div class="kpi-sub">Chế độ: ${escapeHtml(s.ai_mode)}</div>
+          <div class="kpi-sub">Chế độ: ${escapeHtml(s.ai_mode)}${s.ai_batches && s.ai_batches.total > 0 ? ` (${s.ai_batches.succeeded}/${s.ai_batches.total} batch, ${s.ai_batches.unique_notes} ghi chú)` : ""}</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Tốc độ xử lý</div>
-          <div class="kpi-value">${s.elapsed_ms} ms</div>
-          <div class="kpi-sub">Tiết kiệm ~${s.estimated_manual_minutes} phút làm tay</div>
+          <div class="kpi-value">${(s.elapsed_ms / 1000).toFixed(2)} s</div>
+          <div class="kpi-sub">${s.elapsed_ms} ms | Tiết kiệm ~${s.estimated_manual_minutes} phút</div>
         </div>
       `;
       document.getElementById("kpi-grid").innerHTML = kpiHtml;
 
       if (s.ai_error) {
-        showAlert("Không gọi được LLM API nên đã tự động chuyển sang Offline AI: " + s.ai_error, false);
+        if (String(s.ai_mode || "").endsWith("_partial")) {
+          showAlert("Một phần batch AI gặp lỗi nên đã fallback sang Offline AI cho phần đó: " + s.ai_error, false);
+        } else {
+          showAlert("Không gọi được LLM API nên đã tự động chuyển sang Offline AI: " + s.ai_error, false);
+        }
       } else {
         showAlert(`Đã xử lý xong file "${data.filename}" bằng chế độ ${s.ai_mode}.`, false);
       }
@@ -413,7 +432,11 @@
     async function callApi(endpoint, body) {
       hideAlert();
       const statusEl = document.getElementById("status-text");
-      statusEl.textContent = "Đang xử lý...";
+      const btnRun = document.getElementById("btn-run");
+      const btnSample = document.getElementById("btn-sample");
+      btnRun.disabled = true;
+      btnSample.disabled = true;
+      statusEl.textContent = "Đang xử lý & phân loại AI (có thể mất vài giây với file lớn)...";
       try {
         const resp = await fetch(endpoint, {
           method: "POST",
@@ -429,6 +452,8 @@
       } catch (err) {
         showAlert("Lỗi kết nối server: " + err.message, true);
       } finally {
+        btnRun.disabled = false;
+        btnSample.disabled = false;
         statusEl.textContent = "";
       }
     }
@@ -437,6 +462,7 @@
       callApi("/api/sample", {
         ai_provider: document.getElementById("ai-provider").value,
         api_key: document.getElementById("api-key").value,
+        ai_model: document.getElementById("ai-model").value,
       });
     });
 
@@ -461,6 +487,7 @@
         master_filename,
         ai_provider: document.getElementById("ai-provider").value,
         api_key: document.getElementById("api-key").value,
+        ai_model: document.getElementById("ai-model").value,
       });
     });
   </script>

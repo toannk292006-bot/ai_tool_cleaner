@@ -29,6 +29,7 @@ def run_pipeline_from_table(
     master_catalog: dict[str, dict[str, Any]] | None = None,
     ai_provider: str = "auto",
     api_key: str = "",
+    ai_model: str = "",
 ) -> dict[str, Any]:
     """Execute the full clean -> quality check -> AI classify pipeline."""
     t0 = time.perf_counter()
@@ -42,6 +43,7 @@ def run_pipeline_from_table(
         qc_rows,
         provider=ai_provider,
         api_key=api_key,
+        model=ai_model,
     )
 
     output_headers = list(cleaned_headers)
@@ -54,6 +56,13 @@ def run_pipeline_from_table(
     # Estimate ~45 seconds per row if a human manually cleans, cross-checks, and classifies
     manual_minutes_est = round((total_raw * 45) / 60, 1)
 
+    ai_batches = {
+        "unique_notes": ai_meta.get("unique_notes_count", 0),
+        "total": ai_meta.get("batches_total", 0),
+        "succeeded": ai_meta.get("batches_succeeded", 0),
+        "failed": ai_meta.get("batches_failed", 0),
+    }
+
     summary = {
         "raw_row_count": total_raw,
         "final_row_count": clean_stats["dedup_row_count"],
@@ -62,11 +71,22 @@ def run_pipeline_from_table(
         "qc_counts": qc_counts,
         "ai_mode": ai_meta["ai_mode"],
         "ai_error": ai_meta["ai_error"],
+        "ai_batches": ai_batches,
         "category_counts": ai_meta["category_counts"],
         "priority_counts": ai_meta["priority_counts"],
         "elapsed_ms": elapsed_ms,
         "estimated_manual_minutes": manual_minutes_est,
     }
+
+    ai_status_note = ai_meta["ai_error"]
+    if not ai_status_note:
+        if ai_batches["total"] > 0:
+            ai_status_note = (
+                f"Hoạt động bình thường ({ai_batches['unique_notes']} ghi chú duy nhất, "
+                f"{ai_batches['succeeded']}/{ai_batches['total']} batch)"
+            )
+        else:
+            ai_status_note = "Hoạt động bình thường"
 
     summary_sheet_rows = [
         {"Chỉ số (Metric)": "Tổng số dòng đầu vào", "Giá trị (Value)": total_raw, "Ghi chú (Note)": "Dữ liệu thô trước khi xử lý", "highlight": True},
@@ -75,7 +95,7 @@ def run_pipeline_from_table(
         {"Chỉ số (Metric)": "Đạt chuẩn (OK)", "Giá trị (Value)": qc_counts["OK"], "Ghi chú (Note)": "Không cần chỉnh sửa"},
         {"Chỉ số (Metric)": "Đã tự làm sạch (AUTO_FIXED)", "Giá trị (Value)": qc_counts["AUTO_FIXED"], "Ghi chú (Note)": "Chuẩn hóa tự động thành công"},
         {"Chỉ số (Metric)": "Cần người kiểm tra (NEEDS_REVIEW)", "Giá trị (Value)": qc_counts["NEEDS_REVIEW"], "Ghi chú (Note)": "Có lỗi nghiệp vụ hoặc lệch giá gốc", "highlight": True},
-        {"Chỉ số (Metric)": "Chế độ phân loại AI", "Giá trị (Value)": ai_meta["ai_mode"], "Ghi chú (Note)": ai_meta["ai_error"] or "Hoạt động bình thường"},
+        {"Chỉ số (Metric)": "Chế độ phân loại AI", "Giá trị (Value)": ai_meta["ai_mode"], "Ghi chú (Note)": ai_status_note},
         {"Chỉ số (Metric)": "Ưu tiên High / Medium / Low", "Giá trị (Value)": f"{ai_meta['priority_counts']['High']} / {ai_meta['priority_counts']['Medium']} / {ai_meta['priority_counts']['Low']}", "Ghi chú (Note)": "Phân bổ mức độ xử lý CSKH"},
         {"Chỉ số (Metric)": "Thời gian xử lý của Tool", "Giá trị (Value)": f"{elapsed_ms} ms", "Ghi chú (Note)": f"Ước tính tiết kiệm ~{manual_minutes_est} phút làm tay", "highlight": True},
     ]
@@ -93,6 +113,7 @@ def run_pipeline_from_file(
     master_path: str | None = None,
     ai_provider: str = "auto",
     api_key: str = "",
+    ai_model: str = "",
 ) -> dict[str, Any]:
     """Run pipeline from a local CSV or XLSX path."""
     headers, rows = read_table_file(input_path)
@@ -103,6 +124,7 @@ def run_pipeline_from_file(
         master_catalog=catalog,
         ai_provider=ai_provider,
         api_key=api_key,
+        ai_model=ai_model,
     )
 
 
@@ -112,6 +134,7 @@ def run_pipeline_from_bytes(
     master_catalog: dict[str, dict[str, Any]] | None = None,
     ai_provider: str = "auto",
     api_key: str = "",
+    ai_model: str = "",
 ) -> dict[str, Any]:
     """Run pipeline from uploaded file bytes."""
     headers, rows = read_table_bytes(filename, data)
@@ -121,6 +144,7 @@ def run_pipeline_from_bytes(
         master_catalog=master_catalog,
         ai_provider=ai_provider,
         api_key=api_key,
+        ai_model=ai_model,
     )
 
 
